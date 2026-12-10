@@ -254,7 +254,7 @@ const Craps = (() => {
       st.rolls++; st.dist[total]++; if (inPoint) st.pointRolls++;
       if (total === 7) st.sevens++;
       if (sevenOut) st.sevenOuts++;
-      st.log.unshift({ shooter:st.shooters, roll:rollNo, dice, total, net: events.length ? r2(g.equity() - before) : null });
+      st.log.unshift({ shooter:st.shooters, roll:rollNo, dice, total, puck:inPoint, net: events.length ? r2(g.equity() - before) : null, point: g.point === null ? 0 : g.point });
       if (st.log.length > 200) st.log.pop();
       const sh = st.shooterLog[0]; // Shooter tab: points made (P), rolls (R), net
       sh.rolls = rollNo; if (pointMade) sh.points++; sh.net = r2(g.equity() - g.shooterStart);
