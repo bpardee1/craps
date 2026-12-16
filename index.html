@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Craps – Engine v0.14</title>
+<title>Craps – Engine v0.15.2</title>
 <style>
 :root{--page:#e9e6df;--pt:#1d2a22;--bd:#0e1220;--pn:#171b2e;--ln:#3b4163;--tx:#eef0fa;--mu:#9ca3c8;--gd:#f2a33a;--bn:#1d1050;--ok:#4cc27d;--bad:#ff7b72;--chip:clamp(24px,3vw,34px);
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -37,7 +37,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stk{display:flex;gap:2px;pointer-events:none}
 .chip{width:var(--chip);height:var(--chip);border-radius:50%;border:3px dashed rgba(255,255,255,.85);display:grid;place-items:center;font:700 .72rem sans-serif;font-style:normal;color:#fff;position:relative;box-shadow:0 1px 3px #000}
 .chip u{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);background:#fff;color:#c1121f;font:600 .5rem sans-serif;text-decoration:none;padding:0 3px;border-radius:2px}
-.c1{background:#e6eaf5;color:#1a2a5a}.c5{background:#c1121f}.c25{background:#1b7a43}.c100{background:#222}.c500{background:#6b2f9c}
+.chip u.st{background:#e9e9e9;color:#111;font-size:.62rem;padding:0 10px;white-space:nowrap}
+.chip u.lay{z-index:2;background:linear-gradient(#f6e9b4,#d8b24e);border:1px solid #b8943a;color:#5d4b2c;font-size:.68rem;font-weight:800;letter-spacing:.14em;padding:0 11px;border-radius:10px;white-space:nowrap}
+.c1{background:#c1c1c1}.c5{background:#c1121f}.c25{background:#1b7a43}.c100{background:#222}.c500{background:#6b2f9c}
 .dc{display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--ln);color:#d2331f;text-align:center;font-weight:700;position:relative}
 .dc .spot{flex:1;width:100%;color:#d2331f}.offpuck{flex:none;width:26px;height:26px;margin:6px auto 4px;border-radius:50%;background:#000;color:#fff;border:2px solid #fff;font:700 .6rem sans-serif;display:grid;place-items:center}
 .lower{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:8px;margin-top:8px}
@@ -105,7 +107,7 @@ p.note{color:var(--mu);font-size:.8rem;margin:8px 2px 0}
     <div id="list"></div>
   </aside>
 </div>
-<p class="note">Click a bet spot to add the selected chip. <b>Shift+click</b> takes that amount off (down to zero). The pass line and come bets that have traveled to a number are contract bets once a point is set. Bets and Hardways switch off after a seven-out and on again when a point is set.</p>
+<p class="note">Click a bet spot to add the selected chip. <b>Shift+click</b> takes that amount off (down to zero). The pass line and come bets that have traveled to a number are contract bets once a point is set. A bet placed on a come-out roll is ON and is labelled ON. When a point is set every bet is ON and the labels go away. When the point is made, place, buy and hardway bets carried over show OFF (lay bets stay ON) and the Bets and Hardways switches go OFF.</p>
 </main>
 <script src="engine.js"></script>
 <script>
@@ -152,8 +154,12 @@ function render(msg) {
   const g = game, st = g.stats, sv = (id, v) => { $(id).textContent = v; };
   document.querySelectorAll(".spot").forEach(s => {
     const t = s.dataset.t, n = s.dataset.n ? +s.dataset.n : undefined, v = amountOf(t, n);
-    const tag = (t === "pass" && g.phase === "point") || t === "comeContract" ? "contract" : "";
-    s.querySelector(".stk").innerHTML = v > 0 ? '<i class="chip ' + chipCls(v) + '">' + fmt(v) + (tag ? "<u>" + tag + "</u>" : "") + "</i>" : "";
+    let tag = (t === "pass" && g.phase === "point") || t === "comeContract" ? "contract" : "";
+    if (v > 0 && ["place","buy","lay","hard"].includes(t)) { // ON / OFF label: shown on a come-out roll (puck OFF); during a point only on a bet that was switched OFF
+      const off = !!(g.off[t] && g.off[t][n]);
+      if (t === "lay") tag = "LAY"; else if (off) tag = "OFF"; else if (g.phase === "comeout") tag = "ON";
+    }
+    s.querySelector(".stk").innerHTML = v > 0 ? '<i class="chip ' + chipCls(v) + '">' + fmt(v) + (tag ? '<u class="' + (tag === "ON" || tag === "OFF" ? "st" : tag === "LAY" ? "lay" : "") + '">' + tag + "</u>" : "") + "</i>" : "";
     s.classList.toggle("has", v > 0);
   });
   NUMS.forEach(([n]) => { $("pk" + n).style.visibility = g.point === n ? "visible" : "hidden"; });

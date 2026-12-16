@@ -49,7 +49,8 @@ test("place 6 pays 7:6 and stays up", () => { const g = pt([4,6]); g.bet("place"
 test("place 4 pays 9:5", () => { const g = pt([6,4]); g.bet("place",10,4); g.roll(); eq(g.bankroll,508); });
 test("place 5 pays 7:5", () => { const g = pt([6,5]); g.bet("place",10,5); g.roll(); eq(g.bankroll,504); });
 test("place loses on 7 and is cleared", () => { const g = pt([6,7]); g.bet("place",12,8); g.roll(); eq(g.bankroll,488); eq(g.place[8],undefined); });
-test("place is off on a come-out roll", () => { const g = G([7]); g.bet("place",10,6); g.roll(); eq(g.place[6],10); eq(g.bankroll,490); });
+test("a place bet placed on the come-out is ON: it loses to a come-out 7", () => { const g = G([7]); g.bet("place",10,6); g.roll(); eq(g.place[6],undefined); eq(g.bankroll,490); });
+test("a place bet placed on the come-out is ON: it wins when its number rolls", () => { const g = G([9]); g.bet("place",5,9); g.roll(); eq(g.bankroll,495 + 7); eq(g.place[9],5); eq(g.phase,"point"); });
 test("place rejects numbers other than 4,5,6,8,9,10", () => { eq(G([]).bet("place",10,7).ok,false); });
 test("buy 4 pays 2:1 less 5% of the bet", () => { const g = pt([6,4]); g.bet("buy",20,4); g.roll(); eq(g.bankroll,519); });
 test("buy 5 pays 3:2 less 5% of the bet", () => { const g = pt([6,5]); g.bet("buy",20,5); g.roll(); eq(g.bankroll,509); });
@@ -87,8 +88,8 @@ test("hard 8 pays 9:1", () => { const g = GD([[4,4]], { hardwaysWorkOnComeout:tr
 test("hard 6 loses on an easy 6", () => { const g = GD([[1,5]], { hardwaysWorkOnComeout:true }); g.bet("hard",10,6); g.roll(); eq(g.bankroll,490); eq(g.hard[6],undefined); });
 test("hard 6 loses on 7", () => { const g = GD([[3,4]], { hardwaysWorkOnComeout:true }); g.bet("hard",10,6); g.roll(); eq(g.bankroll,490); eq(g.hard[6],undefined); });
 test("hard 6 is untouched by other rolls", () => { const g = GD([[1,2]], { hardwaysWorkOnComeout:true }); g.bet("hard",10,6); g.roll(); eq(g.hard[6],10); });
-test("hardways are off on a come-out roll by default", () => { const g = GD([[3,4]]); g.bet("hard",10,6); g.roll(); eq(g.hard[6],10); eq(g.bankroll,490); });
-test("hardways can work on the come-out (option)", () => { const g = GD([[3,4]], { hardwaysWorkOnComeout:true }); g.bet("hard",10,6); g.roll(); eq(g.hard[6],undefined); eq(g.bankroll,490); });
+test("hardways placed on the come-out are ON", () => { const g = GD([[3,4]]); g.bet("hard",10,6); g.roll(); eq(g.hard[6],undefined); eq(g.bankroll,490); });
+test("hardways carried over a made point are OFF on the next come-out, new ones are ON", () => { let i = 0; const seq = [[4,5],[4,5],[3,3]]; const g = Craps.createGame({ roller: () => seq[i++] }); g.roll(); g.bet("hard",5,6); g.roll(); eq(g.off.hard[6],true); g.bet("hard",5,8); eq(g.off.hard[8],undefined); g.roll(); eq(g.hard[6],5); eq(g.bankroll,490); });
 test("hardways reject other numbers", () => { eq(G([]).bet("hard",10,5).ok,false); });
 test("take down includes hardways", () => { const g = G([]); g.bet("hard",10,6); g.bet("place",10,5); eq(g.takeDown(),20); eq(g.bankroll,500); });
 test("stats after one roll (10, $5 pass bet)", () => { const g = G([10]); g.bet("pass",5); g.roll(); eq(g.stats.rolls,1); eq(g.stats.shooters,1); eq(g.stats.dist[10],1); eq(g.srr(),0); eq(g.sor(),0); eq(g.net(),0); eq(g.shooterNet(),0); eq(g.atRisk(),5); eq(g.equity(),500); eq(g.bankroll,495); });
@@ -125,7 +126,7 @@ test("come odds can be reduced but a traveled come bet is a contract", () => { c
 test("a traveled don\u2019t come bet can be reduced; at zero its odds come back too", () => { const g = pt([6,5]); g.bet("dontCome",10); g.roll(); g.bet("dontComeOdds",20,5); eq(g.reduce("dontCome",4,5).left,6); eq(g.reduce("dontCome",10,5).left,0); eq(g.dcBets[5],undefined); eq(g.bankroll,500); });
 test("reduce rejects nonsense", () => { const g = G([]); eq(g.reduce("place",0,6).ok,false); eq(g.reduce("place",5,6).ok,false); eq(g.reduce("nope",5).ok,false); });
 test("point made: the pass line bet is paid and stays, the pass odds are paid and come down (confirmed on Crapsee)", () => { const g = G([6,6]); g.bet("pass",10); g.roll(); g.bet("passOdds",20); g.roll(); eq(g.bets.pass,10); eq(g.bets.passOdds,0); eq(g.phase,"comeout"); eq(g.bankroll,524); eq(g.net(),34); });
-test("switches go on when a point is set and off again after a seven-out", () => { const g = G([6,7]); eq(g.switches.bets,false); eq(g.switches.hardways,false); g.roll(); eq(g.switches.bets,true); eq(g.switches.hardways,true); g.roll(); eq(g.switches.bets,false); eq(g.switches.hardways,false); });
+test("switches start ON, go OFF after a point is made or a seven-out, and ON when a point is set", () => { const g = G([6,7,6,6]); eq(g.switches.bets,true); eq(g.switches.hardways,true); g.roll(); eq(g.switches.bets,true); g.roll(); eq(g.switches.bets,false); eq(g.switches.hardways,false); g.roll(); eq(g.switches.bets,true); g.roll(); eq(g.switches.bets,false); });
 test("switches go off after a point is made", () => { const g = G([6,6]); g.roll(); g.roll(); eq(g.switches.bets,false); });
 test("place bets do nothing while the Bets switch is off", () => { const g = pt([6,8]); g.bet("place",6,8); g.setSwitch("bets",false); g.roll(); eq(g.place[8],6); eq(g.bankroll,494); });
 test("hardways do nothing while the Hardways switch is off", () => { let i = 0; const seq = [[3,3],[4,4]]; const g = Craps.createGame({ roller: () => seq[i++] }); g.roll(); g.bet("hard",5,8); g.setSwitch("hardways",false); g.roll(); eq(g.hard[8],5); eq(g.bankroll,495); });
@@ -143,3 +144,8 @@ test("the roll log records whether the puck was ON when each roll was made (Crap
 test("a come-out 7 and a point-setting roll are logged with the puck OFF", () => { const g = G([7,6,6,5]); for (let i = 0; i < 4; i++) g.roll(); eq(g.stats.log.map(r => r.puck).reverse().join(","), "false,false,true,false"); });
 test("the roll log records the point after each roll (0 when there is none)", () => { const g = G([12,8,4,5,7,6,6]); for (let i = 0; i < 7; i++) g.roll(); eq(g.stats.log.map(r => r.point).reverse().join(","), "0,8,8,8,0,6,0"); });
 test("a come-out 7 and a seven-out both log point 0", () => { const g = G([7,6,7]); for (let i = 0; i < 3; i++) g.roll(); eq(g.stats.log.map(r => r.point).reverse().join(","), "0,6,0"); });
+test("place bets carried over a made point are OFF on the come-out; a new bet placed then is ON", () => { const g = G([9,9,6]); g.bet("place",5,6); g.roll(); g.roll(); eq(g.off.place[6],true); g.bet("place",5,8); eq(g.off.place[8],undefined); g.roll(); eq(g.bankroll,490); eq(g.place[6],5); });
+test("lay bets stay ON on the come-out after a point is made", () => { const g = G([9,9,7]); g.roll(); g.bet("lay",30,5); g.roll(); eq(g.switches.bets,false); g.roll(); eq(g.bankroll,489); eq(g.lay[5],30); });
+test("the Bets switch turns carried-over bets back ON, and OFF again", () => { const g = G([9,9]); g.bet("place",5,6); g.bet("buy",5,4); g.roll(); g.roll(); eq(g.off.place[6],true); g.setSwitch("bets",true); eq(g.off.place[6],undefined); eq(g.off.buy[4],undefined); g.setSwitch("bets",false); eq(g.off.place[6],true); eq(g.off.buy[4],true); });
+test("a new bet placed in a point while its switch is OFF is OFF", () => { const g = pt([6]); g.setSwitch("bets",false); g.bet("place",5,8); eq(g.off.place[8],true); });
+test("adding chips to an existing OFF bet leaves it OFF", () => { const g = G([9,9]); g.bet("place",5,6); g.roll(); g.roll(); g.bet("place",5,6); eq(g.off.place[6],true); eq(g.place[6],10); });

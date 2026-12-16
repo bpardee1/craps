@@ -38,9 +38,16 @@ const Craps = (() => {
 
     // ---- money and statistics ----
     g.startBankroll = g.bankroll; g.shooterStart = g.bankroll;
-    // Crapsee’s "Bets" and "Hardways" switches. They go on when a point is set and back to the come-out settings after a point is made or a seven-out.
-    g.switches = { bets: !placeOffOnComeout, hardways: hardwaysWorkOnComeout };
-    g.setSwitch = (name, on) => { g.switches[name] = !!on; };
+    // Crapsee’s Bets / Hardways switches and the ON/OFF state of each place, buy and hard bet. A bet placed on a come-out roll is ON. When a point is set every bet is ON and both switches go ON; when the point is made, bets carried over go OFF (lay bets stay ON) and the switches go OFF.
+    g.switches = { bets: true, hardways: true }; g.off = { place:{}, buy:{}, hard:{} }; // g.off[kind][number] = true means that bet is OFF
+    g.setSwitch = (name, on) => { // turning a switch on or off sets every bet of that kind
+      g.switches[name] = !!on;
+      for (const k of name === "bets" ? ["place","buy"] : ["hard"]) { g.off[k] = {}; if (!on) for (const n in g[k]) g.off[k][n] = true; }
+    };
+    const markNew = (k, n) => { // a new place, buy or hard bet is ON when placed on a come-out roll; during a point it follows its switch
+      if (g[k][n] || !g.off[k]) return;
+      if (g.phase === "point" && !(k === "hard" ? g.switches.hardways : g.switches.bets)) g.off[k][n] = true; else delete g.off[k][n];
+    };
     g.stats = { rolls:0, shooters:0, sevens:0, sevenOuts:0, dist:{2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0,10:0,11:0,12:0}, log:[], shooterLog:[], pointRolls:0 };
     g.atRisk = () => { // all money currently on the table
       let t = 0;
@@ -71,13 +78,13 @@ const Craps = (() => {
       }
       if (type === "hard") {
         if (![4,6,8,10].includes(num)) return err("Hardways are on 4, 6, 8 or 10.");
-        g.hard[num] = r2((g.hard[num] || 0) + amt); g.bankroll = r2(g.bankroll - amt);
+        markNew("hard", num); g.hard[num] = r2((g.hard[num] || 0) + amt); g.bankroll = r2(g.bankroll - amt);
         return { ok:true };
       }
       if (type === "place" || type === "buy" || type === "lay") {
         const allowed = type === "buy" ? [4,5,9,10] : [4,5,6,8,9,10];
         if (!allowed.includes(num)) return err(type === "buy" ? "Buy bets are on 4, 5, 9 or 10." : "Pick 4, 5, 6, 8, 9 or 10.");
-        g[type][num] = r2((g[type][num] || 0) + amt);
+        markNew(type, num); g[type][num] = r2((g[type][num] || 0) + amt);
         g.bankroll = r2(g.bankroll - amt);
         return { ok:true };
       }
@@ -203,19 +210,19 @@ const Craps = (() => {
         else settle(k, "lose");
       }
       // Hardways: win on the hard way (doubles), lose on the easy way or a 7. Winning bets stay up.
-      if (g.switches.hardways) {
-        for (const n of Object.keys(g.hard)) {
+      {
+        for (const n of Object.keys(g.hard)) { if (g.off.hard[n]) continue;
           if (total === +n && dice[0] === dice[1]) stay("hard", +n, cents(g.hard[n] * HARD_PAYS[n][0] / HARD_PAYS[n][1]));
           else if (total === +n || total === 7) drop("hard", n);
         }
       }
-      // Place / buy / lay: off on come-out rolls by default; winning bets stay up.
-      if (g.switches.bets) {
-        for (const n of Object.keys(g.place)) {
+      // Place / buy / lay / hardways: a bet that is OFF does nothing (bets placed on a come-out roll are ON); lay always works. Winning bets stay up.
+      {
+        for (const n of Object.keys(g.place)) { if (g.off.place[n]) continue;
           if (total === +n) stay("place", +n, cents(g.place[n] * PLACE_PAYS[n][0] / PLACE_PAYS[n][1]));
           else if (total === 7) drop("place", n);
         }
-        for (const n of Object.keys(g.buy)) {
+        for (const n of Object.keys(g.buy)) { if (g.off.buy[n]) continue;
           if (total === +n) stay("buy", +n, cents(g.buy[n] * PASS_ODDS[n][0] / PASS_ODDS[n][1] - g.buy[n] * COMMISSION));
           else if (total === 7) drop("buy", n);
         }
@@ -242,8 +249,11 @@ const Craps = (() => {
         lineWin("dontPass"); settle("dontPassOdds","win", [d, n]); // lay odds pay the inverse
         g.phase = "comeout"; g.point = null; g.shooterRolls = 0; sevenOut = true;
       }
-      if (g.phase === "point" && !inPoint) { g.switches.bets = true; g.switches.hardways = true; }
-      else if (g.phase === "comeout" && inPoint) { g.switches.bets = !placeOffOnComeout; g.switches.hardways = hardwaysWorkOnComeout; }
+      if (g.phase === "point" && !inPoint) { g.switches.bets = true; g.switches.hardways = true; g.off = { place:{}, buy:{}, hard:{} }; } // a point is set: every bet is ON
+      else if (g.phase === "comeout" && inPoint) { // point made or seven-out: bets carried over go OFF for the next come-out roll (lay stays ON)
+        g.switches.bets = !placeOffOnComeout; g.switches.hardways = hardwaysWorkOnComeout; g.off = { place:{}, buy:{}, hard:{} };
+        if (!sevenOut) { if (placeOffOnComeout) for (const k of ["place","buy"]) for (const n in g[k]) g.off[k][n] = true; if (!hardwaysWorkOnComeout) for (const n in g.hard) g.off.hard[n] = true; }
+      }
       if (sevenOut) { // Crapsee clears the table after a seven-out: winning bets (lays) are paid and come down too
         g.bankroll = r2(g.bankroll + g.atRisk());
         for (const k in b) b[k] = 0;
