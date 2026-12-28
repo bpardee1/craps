@@ -255,8 +255,10 @@ const Craps = (() => {
         if (!sevenOut) { if (placeOffOnComeout) for (const k of ["place","buy"]) for (const n in g[k]) g.off[k][n] = true; if (!hardwaysWorkOnComeout) for (const n in g.hard) g.off.hard[n] = true; }
       }
       if (sevenOut) { // Crapsee clears the table after a seven-out: winning bets (lays) are paid and come down too
-        g.bankroll = r2(g.bankroll + g.atRisk());
+        const keepDP = b.dontPass; // a don\u2019t pass bet that won on this seven-out is replaced: it stays on the table (its odds are paid and come down)
+        g.bankroll = r2(g.bankroll + g.atRisk() - keepDP);
         for (const k in b) b[k] = 0;
+        b.dontPass = keepDP;
         for (const k of ["place","buy","lay","hard"]) g[k] = {};
         g.comeBets = {}; g.dcBets = {};
       }

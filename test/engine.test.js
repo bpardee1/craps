@@ -17,11 +17,11 @@ test("pass odds on 5 pay 3:2", () => { const g = G([5,5]); g.bet("pass",10); g.r
 test("pass odds on 6 pay 6:5", () => { const g = G([6,6]); g.bet("pass",10); g.roll(); g.bet("passOdds",20); g.roll(); eq(g.bankroll,524); });
 test("seven-out loses pass and odds", () => { const g = G([8,7]); g.bet("pass",10); g.roll(); g.bet("passOdds",10); g.roll(); eq(g.bankroll,480); });
 test("seven-out resets shooter rolls", () => { const g = G([8,7]); g.roll(); const r = g.roll(); eq(r.sevenOut,true); eq(g.shooterRolls,0); });
-test("don’t pass wins on seven-out", () => { const g = G([8,7]); g.bet("dontPass",10); g.roll(); g.roll(); eq(g.bankroll,510); });
+test("don’t pass wins on seven-out", () => { const g = G([8,7]); g.bet("dontPass",10); g.roll(); g.roll(); eq(g.bankroll,500); eq(g.bets.dontPass,10); eq(g.equity(),510); });
 test("don’t pass loses when point is made", () => { const g = G([5,5]); g.bet("dontPass",10); g.roll(); g.roll(); eq(g.bankroll,490); });
-test("lay odds on 4 pay 1:2", () => { const g = G([4,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",20); g.roll(); eq(g.bankroll,520); });
-test("lay odds on 5 pay 2:3", () => { const g = G([5,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",15); g.roll(); eq(g.bankroll,520); });
-test("lay odds on 6 pay 5:6", () => { const g = G([6,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",12); g.roll(); eq(g.bankroll,520); });
+test("lay odds on 4 pay 1:2", () => { const g = G([4,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",20); g.roll(); eq(g.bankroll,510); eq(g.bets.dontPass,10); eq(g.bets.dontPassOdds,0); });
+test("lay odds on 5 pay 2:3", () => { const g = G([5,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",15); g.roll(); eq(g.bankroll,510); eq(g.bets.dontPass,10); });
+test("lay odds on 6 pay 5:6", () => { const g = G([6,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",12); g.roll(); eq(g.bankroll,510); eq(g.bets.dontPass,10); });
 test("odds rejected on come-out", () => { eq(G([]).bet("passOdds",5).ok,false); });
 test("odds rejected without a line bet", () => { const g = G([6]); g.roll(); eq(g.bet("passOdds",5).ok,false); });
 test("odds capped at 2x line bet", () => { const g = G([6]); g.bet("pass",10); g.roll(); eq(g.bet("passOdds",21).ok,false); eq(g.bet("passOdds",20).ok,true); });
@@ -149,3 +149,8 @@ test("lay bets stay ON on the come-out after a point is made", () => { const g =
 test("the Bets switch turns carried-over bets back ON, and OFF again", () => { const g = G([9,9]); g.bet("place",5,6); g.bet("buy",5,4); g.roll(); g.roll(); eq(g.off.place[6],true); g.setSwitch("bets",true); eq(g.off.place[6],undefined); eq(g.off.buy[4],undefined); g.setSwitch("bets",false); eq(g.off.place[6],true); eq(g.off.buy[4],true); });
 test("a new bet placed in a point while its switch is OFF is OFF", () => { const g = pt([6]); g.setSwitch("bets",false); g.bet("place",5,8); eq(g.off.place[8],true); });
 test("adding chips to an existing OFF bet leaves it OFF", () => { const g = G([9,9]); g.bet("place",5,6); g.roll(); g.roll(); g.bet("place",5,6); eq(g.off.place[6],true); eq(g.place[6],10); });
+test("seven-out: the don\u2019t pass bet and its odds are paid, only the don\u2019t pass bet is replaced (odds come down)", () => { const g = G([6,7]); g.bet("dontPass",10); g.roll(); g.bet("dontPassOdds",12); g.roll(); eq(g.bets.dontPass,10); eq(g.bets.dontPassOdds,0); eq(g.bankroll,510); eq(g.atRisk(),10); eq(g.equity(),520); eq(g.stats.log[0].net,20); eq(g.phase,"comeout"); });
+test("the replaced don\u2019t pass bet is still there for the next shooter\u2019s come-out", () => { const g = G([6,7,3]); g.bet("dontPass",10); g.roll(); g.roll(); g.roll(); eq(g.bets.dontPass,10); eq(g.bankroll,510); });
+test("the replaced don\u2019t pass bet loses if the next come-out is a 7", () => { const g = G([6,7,7]); g.bet("dontPass",10); g.roll(); g.roll(); g.roll(); eq(g.bets.dontPass,0); eq(g.equity(),500); });
+test("a pass line bet that loses on a seven-out is not replaced", () => { const g = G([6,7]); g.bet("pass",10); g.roll(); g.roll(); eq(g.bets.pass,0); eq(g.bankroll,490); });
+test("a seven-out still clears everything else when a don\u2019t pass bet is replaced", () => { const g = G([6,7]); g.bet("dontPass",10); g.roll(); g.bet("lay",30,8); g.bet("field",5); g.roll(); eq(g.atRisk(),10); eq(g.lay[8],undefined); eq(g.bets.field,0); });
